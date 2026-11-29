@@ -71,8 +71,11 @@ export const refreshAccessToken = createAsyncThunk(
   }
 );
 
-const savedUser = localStorage.getItem('user');
-const savedToken = localStorage.getItem('token');
+// Guard localStorage — this file is evaluated in Node.js during SSR prerendering.
+const isBrowser = typeof localStorage !== 'undefined';
+
+const savedUser = isBrowser ? localStorage.getItem('user') : null;
+const savedToken = isBrowser ? localStorage.getItem('token') : null;
 
 if (savedToken) {
   api.defaults.headers.common['Authorization'] = `Bearer ${savedToken}`;
@@ -80,7 +83,7 @@ if (savedToken) {
 
 const initialState = {
   user: savedUser ? JSON.parse(savedUser) : null,
-  token: savedToken ? savedToken : null,
+  token: savedToken ?? null,
   isAuthenticated: !!savedToken,
   status: 'idle', // 'idle' | 'loading' | 'succeeded' | 'failed'
   error: null,
@@ -107,8 +110,7 @@ const authSlice = createSlice({
       state.status = 'idle';
       state.error = null;
       delete api.defaults.headers.common['Authorization'];
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
+      if (isBrowser) { localStorage.removeItem('token'); localStorage.removeItem('user'); }
     },
   },
   extraReducers: (builder) => {
@@ -126,8 +128,10 @@ const authSlice = createSlice({
         state.token = payload.token || payload.accessToken;
         if (state.token) {
           api.defaults.headers.common['Authorization'] = `Bearer ${state.token}`;
-          localStorage.setItem('token', state.token);
-          if (state.user) localStorage.setItem('user', JSON.stringify(state.user));
+          if (isBrowser) {
+            localStorage.setItem('token', state.token);
+            if (state.user) localStorage.setItem('user', JSON.stringify(state.user));
+          }
         }
       })
       .addCase(registerUser.rejected, (state, action) => {
@@ -147,8 +151,10 @@ const authSlice = createSlice({
         state.token = payload.token || payload.accessToken;
         if (state.token) {
           api.defaults.headers.common['Authorization'] = `Bearer ${state.token}`;
-          localStorage.setItem('token', state.token);
-          if (state.user) localStorage.setItem('user', JSON.stringify(state.user));
+          if (isBrowser) {
+            localStorage.setItem('token', state.token);
+            if (state.user) localStorage.setItem('user', JSON.stringify(state.user));
+          }
         }
       })
       .addCase(loginUser.rejected, (state, action) => {
@@ -162,8 +168,7 @@ const authSlice = createSlice({
         state.isAuthenticated = false;
         state.status = 'idle';
         delete api.defaults.headers.common['Authorization'];
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+        if (isBrowser) { localStorage.removeItem('token'); localStorage.removeItem('user'); }
       })
       // Get Current User
       .addCase(getCurrentUser.pending, (state) => {
@@ -174,7 +179,7 @@ const authSlice = createSlice({
         state.status = 'succeeded';
         state.isAuthenticated = true;
         state.user = payload.user || payload;
-        localStorage.setItem('user', JSON.stringify(state.user));
+        if (isBrowser) localStorage.setItem('user', JSON.stringify(state.user));
       })
       .addCase(getCurrentUser.rejected, (state) => {
         state.status = 'failed';
@@ -182,8 +187,7 @@ const authSlice = createSlice({
         state.user = null;
         state.token = null;
         delete api.defaults.headers.common['Authorization'];
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+        if (isBrowser) { localStorage.removeItem('token'); localStorage.removeItem('user'); }
       })
       // Refresh Token
       .addCase(refreshAccessToken.fulfilled, (state, action) => {
@@ -191,7 +195,7 @@ const authSlice = createSlice({
         state.token = payload.accessToken || payload.token;
         if (state.token) {
           api.defaults.headers.common['Authorization'] = `Bearer ${state.token}`;
-          localStorage.setItem('token', state.token);
+          if (isBrowser) localStorage.setItem('token', state.token);
         }
       });
   },
