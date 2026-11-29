@@ -1,8 +1,12 @@
 import { createSlice } from '@reduxjs/toolkit';
 
+// Guard localStorage access — this module is evaluated in Node.js during
+// the SSR prerender build where `localStorage` is not defined.
+const isBrowser = typeof localStorage !== 'undefined';
+
 const getInitialTheme = () => {
-  const savedTheme = localStorage.getItem('theme');
-  return savedTheme || 'system';
+  if (!isBrowser) return 'system';
+  return localStorage.getItem('theme') || 'system';
 };
 
 const initialState = {
@@ -16,11 +20,11 @@ const uiSlice = createSlice({
   reducers: {
     toggleTheme: (state) => {
       state.theme = state.theme === 'light' ? 'dark' : 'light';
-      localStorage.setItem('theme', state.theme);
+      if (isBrowser) localStorage.setItem('theme', state.theme);
     },
     setTheme: (state, action) => {
       state.theme = action.payload;
-      localStorage.setItem('theme', action.payload);
+      if (isBrowser) localStorage.setItem('theme', action.payload);
     },
     toggleAIAssistant: (state) => {
       state.isAIAssistantOpen = !state.isAIAssistantOpen;
